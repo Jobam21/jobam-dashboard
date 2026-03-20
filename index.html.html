@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jobam — Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg2: #f5f5f3;
+    --bg3: #eeede8;
+    --text: #1a1a18;
+    --text2: #6b6b66;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.08);
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--bg); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; gap: 20px; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .logo span { color: #185FA5; }
+  .nav { display: flex; gap: 2px; margin-left: 8px; }
+  .nb { padding: 6px 14px; font-size: 13px; border: none; border-radius: var(--radius); background: transparent; color: var(--text2); cursor: pointer; transition: all .15s; font-weight: 400; }
+  .nb:hover { background: var(--bg2); color: var(--text); }
+  .nb.active { background: var(--bg2); color: var(--text); font-weight: 500; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .sync-btn { padding: 6px 14px; font-size: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: transparent; color: var(--text2); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .sync-btn:hover { background: var(--bg2); }
+  .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #639922; }
+  .sync-dot.loading { background: #BA7517; animation: pulse 1s infinite; }
+  .sync-dot.error { background: #E24B4A; }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+  .last-update { font-size: 11px; color: var(--text2); }
+
+  /* LAYOUT */
+  .main { padding: 20px 24px; max-width: 1400px; margin: 0 auto; }
+
+  /* FILTERS */
+  .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+  .filter-label { font-size: 12px; color: var(--text2); }
+  .filters select { font-size: 12px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); cursor: pointer; outline: none; }
+  .filters select:focus { border-color: #185FA5; }
+
+  /* KPI */
+  .kpi-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+  .kc { background: var(--bg); border-radius: var(--radius-lg); padding: 16px 18px; border: 1px solid var(--border2); }
+  .kl { font-size: 11px; color: var(--text2); margin-bottom: 8px; text-transform: uppercase; letter-spacing: .05em; }
+  .kv { font-size: 24px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+  .ks { font-size: 11px; margin-top: 6px; }
+  .g { color: #3B6D11; } .r { color: #A32D2D; } .a { color: #854F0B; } .b { color: #185FA5; }
+
+  /* CARDS */
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .card { background: var(--bg); border-radius: var(--radius-lg); padding: 16px; border: 1px solid var(--border2); }
+  .fc { background: var(--bg); border-radius: var(--radius-lg); padding: 16px; border: 1px solid var(--border2); margin-bottom: 12px; }
+  .ct { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 14px; }
+  .cw { position: relative; width: 100%; }
+
+  /* TABLES */
+  .ts { max-height: 260px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th { font-size: 11px; font-weight: 500; color: var(--text2); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border2); position: sticky; top: 0; background: var(--bg); }
+  tbody td { padding: 8px 8px; border-bottom: 1px solid var(--border2); color: var(--text); vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: var(--bg2); }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .br { background: #FCEBEB; color: #A32D2D; }
+  .bg { background: #EAF3DE; color: #3B6D11; }
+  .ba { background: #FAEEDA; color: #854F0B; }
+  .bb { background: #E6F1FB; color: #185FA5; }
+  .bgr { background: #F1EFE8; color: #5F5E5A; }
+
+  /* PROGRESS */
+  .pb { height: 6px; border-radius: 3px; background: var(--bg3); overflow: hidden; }
+  .pf { height: 100%; border-radius: 3px; }
+
+  /* FUNNEL BARS */
+  .fr { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .fl { font-size: 12px; color: var(--text2); width: 110px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; }
+  .fw { flex: 1; height: 28px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+  .fb { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 10px; }
+
+  /* HEATMAP */
+  .hm-grid { display: grid; gap: 2px; }
+  .hm-cell { height: 20px; border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 500; }
+
+  /* EMPTY */
+  .empty { text-align: center; padding: 40px 20px; color: var(--text2); font-size: 13px; }
+
+  /* LEGEND */
+  .legend { display: flex; gap: 14px; margin-top: 10px; font-size: 11px; color: var(--text2); flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex-shrink: 0; }
+
+  /* SYNC MODAL */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 200; }
+  .modal { background: var(--bg); border-radius: var(--radius-lg); padding: 24px; width: 480px; max-width: 95vw; box-shadow: 0 8px 32px rgba(0,0,0,.15); }
+  .modal h3 { font-size: 16px; font-weight: 500; margin-bottom: 8px; }
+  .modal p { font-size: 13px; color: var(--text2); margin-bottom: 16px; line-height: 1.6; }
+  .modal input { width: 100%; padding: 10px 12px; font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius); outline: none; margin-bottom: 10px; }
+  .modal input:focus { border-color: #185FA5; }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-cancel { padding: 8px 16px; font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius); background: transparent; cursor: pointer; }
+  .btn-load { padding: 8px 16px; font-size: 13px; border: none; border-radius: var(--radius); background: #185FA5; color: #fff; cursor: pointer; font-weight: 500; }
+  .btn-load:hover { background: #0C447C; }
+  .info-box { background: #E6F1FB; border-radius: var(--radius); padding: 10px 14px; font-size: 12px; color: #185FA5; margin-bottom: 14px; line-height: 1.6; }
+  .error-box { background: #FCEBEB; border-radius: var(--radius); padding: 10px 14px; font-size: 12px; color: #A32D2D; margin-bottom: 14px; display: none; }
+
+  @media (max-width: 768px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .two, .three { grid-template-columns: 1fr; }
+    .header { padding: 0 12px; }
+    .main { padding: 12px; }
+    .nav { display: none; }
+    .mobile-nav { display: flex; }
+  }
+  @media (min-width: 769px) { .mobile-nav { display: none; } }
+  .mobile-nav { gap: 4px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 4px; }
+  .mobile-nav .nb { white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo">Job<span>am</span></div>
+  <div class="nav">
+    <button class="nb active" onclick="show('ceo',this)">CEO</button>
+    <button class="nb" onclick="show('team',this)">Загрузка команды</button>
+    <button class="nb" onclick="show('pipe',this)">Pipeline</button>
+    <button class="nb" onclick="show('fin',this)">Финансы</button>
+  </div>
+  <div class="header-right">
+    <span class="last-update" id="last-update">Демо-данные</span>
+    <button class="sync-btn" onclick="openModal()">
+      <div class="sync-dot" id="sync-dot"></div>
+      Подключить Google Sheets
+    </button>
+  </div>
+</div>
+
+<!-- MOBILE NAV -->
+<div class="main">
+  <div class="mobile-nav">
+    <button class="nb active" onclick="show('ceo',this)">CEO</button>
+    <button class="nb" onclick="show('team',this)">Загрузка команды</button>
+    <button class="nb" onclick="show('pipe',this)">Pipeline</button>
+    <button class="nb" onclick="show('fin',this)">Финансы</button>
+  </div>
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <span class="filter-label">Фильтры:</span>
+    <select id="f-proj" onchange="applyFilters()"><option value="">Все проекты</option></select>
+    <select id="f-dept" onchange="applyFilters()"><option value="">Все отделы</option></select>
+    <select id="f-emp" onchange="applyFilters()"><option value="">Все сотрудники</option></select>
+    <select id="f-month" onchange="applyFilters()"><option value="">Весь период</option></select>
+  </div>
+
+  <div id="d-ceo"></div>
+  <div id="d-team" style="display:none"></div>
+  <div id="d-pipe" style="display:none"></div>
+  <div id="d-fin" style="display:none"></div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-bg" id="modal" style="display:none" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h3>Подключить Google Sheets</h3>
+    <p>Вставьте ссылку на вашу таблицу PROJECT_FLOW. Доступ должен быть открыт: «Все, у кого есть ссылка → Читатель».</p>
+    <div class="info-box">Формат ссылки:<br><strong>https://docs.google.com/spreadsheets/d/ВАШ_ID/edit?usp=sharing</strong></div>
+    <div class="error-box" id="modal-error">Не удалось загрузить данные. Проверьте доступ к таблице.</div>
+    <input type="text" id="sheet-url" placeholder="https://docs.google.com/spreadsheets/d/..." />
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">Отмена</button>
+      <button class="btn-load" onclick="loadFromURL()">Загрузить данные</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DEMO DATA ────────────────────────────────────────────────
+const DEMO = [
+  {project:'абс',client:'абс1',stage:'посадка',dept:'концепция',emp:'сабина',start:'2026-02-18',end:'2026-03-21',planH:30,factH:35,pct:100,cost:300000,paid:250000,status:'В работе',month:'2026-02',week:'8'},
+  {project:'абс',client:'абс11',stage:'планы',dept:'эп',emp:'нурлан',start:'2026-03-21',end:'2026-03-31',planH:10,factH:0,pct:0,cost:400000,paid:150000,status:'В работе',month:'2026-03',week:'12'},
+  {project:'абс',client:'абс111',stage:'визуализация',dept:'эп',emp:'дидар',start:'2026-03-31',end:'2026-04-14',planH:15,factH:0,pct:0,cost:350000,paid:50000,status:'В работе',month:'2026-03',week:'14'},
+];
+
+let ALL_ROWS = DEMO.map(r => ({...r, endD: new Date(r.end)}));
+let ROWS = ALL_ROWS;
+let currentDash = 'ceo';
+const TODAY = new Date();
+const charts = {};
+
+function parseNum(v){ return parseFloat(String(v||'0').replace(',','.').replace(/\s/g,''))||0; }
+function parseDate(v){
+  if(!v) return null;
+  if(v.includes('/')) { const p=v.split('/'); return new Date(p[2],p[0]-1,p[1]); }
+  return new Date(v);
+}
+function fmt(n){ return (n/1000000).toFixed(2)+' млн ₸'; }
+function fmtK(n){ return Math.round(n/1000)+'K ₸'; }
+function pc(p){ return p<40?'#E24B4A':p<75?'#BA7517':'#639922'; }
+function lc(p){ return p>100?'#E24B4A':p>85?'#BA7517':'#639922'; }
+function dc(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+
+// ── FILTERS ──────────────────────────────────────────────────
+function populateFilters(){
+  const projs = [...new Set(ALL_ROWS.map(r=>r.project))].filter(Boolean);
+  const depts = [...new Set(ALL_ROWS.map(r=>r.dept))].filter(Boolean);
+  const emps  = [...new Set(ALL_ROWS.map(r=>r.emp))].filter(Boolean);
+  const months= [...new Set(ALL_ROWS.map(r=>r.month))].filter(Boolean).sort();
+  ['f-proj','f-dept','f-emp','f-month'].forEach(id => {
+    const sel = document.getElementById(id);
+    const val = sel.value;
+    const first = sel.options[0].outerHTML;
+    sel.innerHTML = first;
+    const arr = id==='f-proj'?projs:id==='f-dept'?depts:id==='f-emp'?emps:months;
+    arr.forEach(v => { const o=document.createElement('option'); o.value=o.textContent=v; sel.appendChild(o); });
+    if(arr.includes(val)) sel.value = val;
+  });
+}
+function applyFilters(){
+  const p=document.getElementById('f-proj').value;
+  const d=document.getElementById('f-dept').value;
+  const e=document.getElementById('f-emp').value;
+  const m=document.getElementById('f-month').value;
+  ROWS = ALL_ROWS.filter(r =>
+    (!p||r.project===p) && (!d||r.dept===d) && (!e||r.emp===e) && (!m||r.month===m)
+  );
+  buildAll(); show(currentDash);
+}
+
+// ── CEO ───────────────────────────────────────────────────────
+function buildCEO(){
+  const R = ROWS.map(r=>({...r, overdue: r.endD && r.endD < TODAY && r.pct < 100}));
+  if(!R.length){ document.getElementById('d-ceo').innerHTML='<div class="empty">Нет данных по выбранным фильтрам</div>'; return; }
+
+  const active = R.filter(r=>r.status==='В работе').length;
+  const overdue = R.filter(r=>r.overdue).length;
+  const cost = R.reduce((a,r)=>a+r.cost,0);
+  const paid = R.reduce((a,r)=>a+r.paid,0);
+  const debit = cost - paid;
+
+  const sm={};
+  R.forEach(r=>{ if(r.stage) sm[r.stage]=(sm[r.stage]||0)+1; });
+  const sc={'посадка':'#378ADD','планы':'#1D9E75','визуализация':'#7F77DD','эп':'#BA7517','концепция':'#639922','комплектация':'#D85A30','интерьеры':'#D4537E','эскиз':'#185FA5','смета':'#E24B4A','благоустройство':'#3B6D11'};
+  const mx = Math.max(...Object.values(sm),1);
+
+  const mm={};
+  R.forEach(r=>{ const m=r.month||'—'; if(!mm[m])mm[m]={c:0,p:0}; mm[m].c+=r.cost; mm[m].p+=r.paid; });
+  const mons = Object.keys(mm).sort();
+
+  const rr = R.filter(r=>r.overdue||r.pct<30).map(r=>`<tr>
+    <td><strong>${r.project||'—'}</strong></td><td>${r.client||'—'}</td><td>${r.stage||'—'}</td>
+    <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="width:60px"><div class="pf" style="width:${r.pct}%;background:${pc(r.pct)}"></div></div><span style="font-size:11px;color:${pc(r.pct)}">${r.pct}%</span></div></td>
+    <td>${r.overdue?'<span class="badge br">Просрочен</span>':'<span class="badge ba">Риск</span>'}</td>
+    <td style="text-align:right;color:#854F0B">${fmtK(r.cost-r.paid)}</td>
+  </tr>`).join('') || '<tr><td colspan="6" class="empty">Рисковых проектов нет</td></tr>';
+
+  document.getElementById('d-ceo').innerHTML=`
+  <div class="kpi-grid">
+    <div class="kc"><div class="kl">Активных этапов</div><div class="kv b">${active}</div><div class="ks b">в работе</div></div>
+    <div class="kc"><div class="kl">Просроченных</div><div class="kv ${overdue>0?'r':'g'}">${overdue}</div><div class="ks ${overdue>0?'r':'g'}">${overdue>0?'Требуют внимания':'Всё в срок'}</div></div>
+    <div class="kc"><div class="kl">Общая стоимость</div><div class="kv">${fmt(cost)}</div><div class="ks" style="color:var(--text2)">${R.length} этапов</div></div>
+    <div class="kc"><div class="kl">Оплачено</div><div class="kv g">${fmt(paid)}</div><div class="ks g">${cost>0?Math.round(paid/cost*100):0}% получено</div></div>
+    <div class="kc"><div class="kl">Дебиторка</div><div class="kv ${debit>0?'a':'g'}">${fmt(debit)}</div><div class="ks ${debit>0?'a':'g'}">${debit>0?'к получению':'нет долгов'}</div></div>
+  </div>
+  <div class="two">
+    <div class="card"><div class="ct">Стоимость vs Оплачено по месяцам</div><div class="cw" style="height:200px"><canvas id="c-cf"></canvas></div>
+      <div class="legend"><span><i style="background:#B5D4F4"></i>Стоимость</span><span><i style="background:#185FA5"></i>Оплачено</span></div>
+    </div>
+    <div class="card"><div class="ct">Этапы — количество записей</div>
+      ${Object.entries(sm).map(([s,c])=>`<div class="fr"><div class="fl">${s}</div><div class="fw"><div class="fb" style="width:${Math.round(c/mx*100)}%;background:${sc[s.toLowerCase()]||'#888'}33;border:1px solid ${sc[s.toLowerCase()]||'#888'}55"><span style="font-size:11px;font-weight:500;color:${sc[s.toLowerCase()]||'#555'}">${c}</span></div></div></div>`).join('')}
+    </div>
+  </div>
+  <div class="fc"><div class="ct" style="color:#A32D2D">Проекты с рисками — просрочка и низкий % выполнения</div>
+    <div class="ts"><table><thead><tr><th>Проект</th><th>Клиент</th><th>Этап</th><th>Выполнение</th><th>Статус</th><th style="text-align:right">Дебиторка</th></tr></thead>
+    <tbody>${rr}</tbody></table></div>
+  </div>`;
+
+  dc('c-cf');
+  setTimeout(()=>{
+    const ctx=document.getElementById('c-cf'); if(!ctx)return;
+    charts['c-cf']=new Chart(ctx,{type:'bar',data:{labels:mons,datasets:[
+      {label:'Стоимость',data:mons.map(m=>Math.round(mm[m].c/1000)),backgroundColor:'#B5D4F4',borderRadius:4,borderSkipped:false},
+      {label:'Оплачено',data:mons.map(m=>Math.round(mm[m].p/1000)),backgroundColor:'#185FA5',borderRadius:4,borderSkipped:false}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>v+'K',font:{size:10}},grid:{color:'rgba(0,0,0,.06)'}}}}});
+  },100);
+}
+
+// ── TEAM ─────────────────────────────────────────────────────
+function buildTeam(){
+  const R = ROWS;
+  if(!R.length){ document.getElementById('d-team').innerHTML='<div class="empty">Нет данных</div>'; return; }
+
+  const em={};
+  R.forEach(r=>{ const k=r.emp||'—'; if(!em[k])em[k]={name:k,dept:r.dept,planH:0,factH:0}; em[k].planH+=r.planH; em[k].factH+=r.factH; });
+  const emps=Object.values(em).filter(e=>e.name!=='—');
+
+  const dm={};
+  R.forEach(r=>{ const k=r.dept||'—'; if(!dm[k])dm[k]={planH:0,n:0}; dm[k].planH+=r.planH; dm[k].n++; });
+  const depts=Object.entries(dm).map(([d,v])=>({dept:d,load:Math.round(v.planH/160*100),n:v.n}));
+
+  const er=emps.map(e=>{
+    const l=e.planH>0?Math.round(e.planH/160*100):0;
+    return`<tr><td><strong>${e.name}</strong></td><td>${e.dept||'—'}</td><td>${e.planH}</td><td>${e.factH||'—'}</td>
+    <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="width:70px"><div class="pf" style="width:${Math.min(l,100)}%;background:${lc(l)}"></div></div><span style="font-size:11px;color:${lc(l)}">${l}%</span></div></td>
+    <td><span class="badge ${l>100?'br':l>85?'ba':'bg'}">${l>100?'Перегруз':l>85?'Высокая':'Норма'}</span></td></tr>`;
+  }).join('');
+
+  document.getElementById('d-team').innerHTML=`
+  <div class="two">
+    <div class="card"><div class="ct">Загрузка по отделам (% от нормы 160 ч)</div><div class="cw" style="height:200px"><canvas id="c-dept"></canvas></div></div>
+    <div class="card"><div class="ct">Сводка по отделам</div>
+      <table><thead><tr><th>Отдел</th><th>Записей</th><th>Загрузка</th><th>Статус</th></tr></thead>
+      <tbody>${depts.map(d=>`<tr><td>${d.dept}</td><td style="text-align:center">${d.n}</td>
+        <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="width:70px"><div class="pf" style="width:${Math.min(d.load,100)}%;background:${lc(d.load)}"></div></div>${d.load}%</div></td>
+        <td><span class="badge ${d.load>100?'br':d.load>85?'ba':'bg'}">${d.load>100?'Перегруз':d.load>85?'Высокая':'Норма'}</span></td></tr>`).join('')}
+      </tbody></table>
+    </div>
+  </div>
+  <div class="fc"><div class="ct">Сотрудники — часы и загрузка</div>
+    <div class="ts"><table><thead><tr><th>Сотрудник</th><th>Отдел</th><th>Плановые ч.</th><th>Факт ч.</th><th>Загрузка</th><th>Статус</th></tr></thead>
+    <tbody>${er||'<tr><td colspan="6" class="empty">Нет данных по сотрудникам</td></tr>'}</tbody></table></div>
+  </div>
+  <div class="fc"><div class="ct">Легенда загрузки</div>
+    <div class="legend"><span><i style="background:#C0DD97"></i>Норма (≤85%)</span><span><i style="background:#FAC775"></i>Высокая (86–100%)</span><span><i style="background:#F09595"></i>Перегруз (&gt;100%)</span></div>
+  </div>`;
+
+  dc('c-dept');
+  setTimeout(()=>{
+    const ctx=document.getElementById('c-dept'); if(!ctx)return;
+    charts['c-dept']=new Chart(ctx,{type:'bar',data:{labels:depts.map(d=>d.dept),datasets:[{data:depts.map(d=>d.load),backgroundColor:depts.map(d=>lc(d.load)+'bb'),borderRadius:6,borderSkipped:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:11}},grid:{display:false}},y:{min:0,ticks:{callback:v=>v+'%',font:{size:10}},grid:{color:'rgba(0,0,0,.06)'}}}}});
+  },100);
+}
+
+// ── PIPELINE ──────────────────────────────────────────────────
+function buildPipe(){
+  const R = ROWS.map(r=>({...r, overdue: r.endD && r.endD < TODAY && r.pct < 100}));
+  if(!R.length){ document.getElementById('d-pipe').innerHTML='<div class="empty">Нет данных</div>'; return; }
+
+  const sm={};
+  R.forEach(r=>{ if(r.stage) sm[r.stage]=(sm[r.stage]||0)+1; });
+  const sc={'посадка':'#378ADD','планы':'#1D9E75','визуализация':'#7F77DD','эп':'#BA7517','концепция':'#639922','комплектация':'#D85A30','интерьеры':'#D4537E'};
+
+  const pr=R.map(r=>{
+    const diff = r.endD ? Math.round((r.endD-TODAY)/864e5) : null;
+    const dt = diff===null?'—':diff<0?`<span style="color:#A32D2D">${Math.abs(diff)} дн. назад</span>`:`<span style="color:#3B6D11">+${diff} дн.</span>`;
+    return`<tr>
+      <td><strong>${r.project||'—'}</strong><br><span style="font-size:11px;color:var(--text2)">${r.client||''} · ${r.emp||''}</span></td>
+      <td><span class="badge bb">${r.stage||'—'}</span></td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="width:60px"><div class="pf" style="width:${r.pct}%;background:${pc(r.pct)}"></div></div><span style="font-size:11px;color:${pc(r.pct)}">${r.pct}%</span></div></td>
+      <td style="font-size:11px">${r.endD?r.endD.toLocaleDateString('ru-RU'):'—'}</td>
+      <td style="font-size:11px">${dt}</td>
+      <td>${r.overdue?'<span class="badge br">Просрочен</span>':r.status==='Завершён'?'<span class="badge bg">Завершён</span>':'<span class="badge bb">В работе</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('d-pipe').innerHTML=`
+  <div class="fc"><div class="ct">Воронка этапов — количество записей</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px">
+      ${Object.entries(sm).map(([s,c])=>`<div style="text-align:center">
+        <div style="font-size:11px;color:var(--text2);margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${s}</div>
+        <div style="height:${Math.max(c*48,48)}px;background:${sc[s.toLowerCase()]||'#888888'};border-radius:8px;display:flex;align-items:center;justify-content:center">
+          <span style="font-size:22px;font-weight:600;color:#fff">${c}</span>
+        </div>
+      </div>`).join('')}
+    </div>
+  </div>
+  <div class="fc"><div class="ct">Все записи — сроки и выполнение</div>
+    <div class="ts"><table><thead><tr><th>Проект / Клиент</th><th>Этап</th><th>Выполнение</th><th>Финиш</th><th>Отклонение</th><th>Статус</th></tr></thead>
+    <tbody>${pr}</tbody></table></div>
+  </div>`;
+}
+
+// ── FINANCE ───────────────────────────────────────────────────
+function buildFin(){
+  const R = ROWS;
+  if(!R.length){ document.getElementById('d-fin').innerHTML='<div class="empty">Нет данных</div>'; return; }
+
+  const cost=R.reduce((a,r)=>a+r.cost,0);
+  const paid=R.reduce((a,r)=>a+r.paid,0);
+  const debit=cost-paid;
+
+  const mm={};
+  R.forEach(r=>{ const m=r.month||'—'; if(!mm[m])mm[m]={c:0,p:0}; mm[m].c+=r.cost; mm[m].p+=r.paid; });
+  const mons=Object.keys(mm).sort();
+
+  const fr=R.map(r=>{
+    const rem=r.cost-r.paid; const p=r.cost>0?Math.round(r.paid/r.cost*100):0;
+    return`<tr><td><strong>${r.project||'—'}</strong></td><td>${r.client||'—'}</td>
+      <td style="text-align:right">${fmtK(r.cost)}</td>
+      <td style="text-align:right;color:#3B6D11">${fmtK(r.paid)}</td>
+      <td style="text-align:right;color:${rem>0?'#854F0B':'#3B6D11'}">${rem>0?fmtK(rem):'—'}</td>
+      <td><div style="display:flex;align-items:center;gap:6px"><div class="pb" style="width:60px"><div class="pf" style="width:${p}%;background:${pc(p)}"></div></div><span style="font-size:11px;color:${pc(p)}">${p}%</span></div></td>
+    </tr>`;
+  }).join('');
+
+  const dr=R.filter(r=>r.paid<r.cost).map(r=>`<tr>
+    <td>${r.client||'—'}</td><td>${r.project||'—'}</td>
+    <td style="text-align:right;font-weight:500;color:#854F0B">${fmtK(r.cost-r.paid)}</td>
+    <td>${(r.endD&&r.endD<TODAY)?'<span class="badge br">Просрочен</span>':'<span class="badge ba">Текущий</span>'}</td>
+  </tr>`).join('');
+
+  document.getElementById('d-fin').innerHTML=`
+  <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr)">
+    <div class="kc"><div class="kl">Объём договоров</div><div class="kv">${fmt(cost)}</div><div class="ks" style="color:var(--text2)">${R.length} этапов</div></div>
+    <div class="kc"><div class="kl">Получено</div><div class="kv g">${fmt(paid)}</div><div class="ks g">${cost>0?Math.round(paid/cost*100):0}%</div></div>
+    <div class="kc"><div class="kl">Дебиторка</div><div class="kv ${debit>0?'a':'g'}">${fmt(debit)}</div><div class="ks ${debit>0?'a':'g'}">${debit>0?'к получению':'нет долгов'}</div></div>
+  </div>
+  <div class="two">
+    <div class="card"><div class="ct">Cashflow по месяцам (тыс. ₸)</div><div class="cw" style="height:200px"><canvas id="c-fin"></canvas></div>
+      <div class="legend"><span><i style="background:#B5D4F4"></i>Стоимость</span><span><i style="background:#185FA5"></i>Оплачено</span></div>
+    </div>
+    <div class="card"><div class="ct">Дебиторка по клиентам</div>
+      <table><thead><tr><th>Клиент</th><th>Проект</th><th style="text-align:right">Долг</th><th>Статус</th></tr></thead>
+      <tbody>${dr||'<tr><td colspan="4" class="empty">Задолженностей нет</td></tr>'}</tbody></table>
+    </div>
+  </div>
+  <div class="fc"><div class="ct">Финансовая таблица по этапам</div>
+    <div class="ts"><table><thead><tr><th>Проект</th><th>Клиент</th><th style="text-align:right">Стоимость</th><th style="text-align:right">Оплачено</th><th style="text-align:right">Остаток</th><th>Оплата %</th></tr></thead>
+    <tbody>${fr}</tbody></table></div>
+  </div>`;
+
+  dc('c-fin');
+  setTimeout(()=>{
+    const ctx=document.getElementById('c-fin'); if(!ctx)return;
+    charts['c-fin']=new Chart(ctx,{type:'bar',data:{labels:mons,datasets:[
+      {label:'Стоимость',data:mons.map(m=>Math.round(mm[m].c/1000)),backgroundColor:'#B5D4F4',borderRadius:4,borderSkipped:false},
+      {label:'Оплачено',data:mons.map(m=>Math.round(mm[m].p/1000)),backgroundColor:'#185FA5',borderRadius:4,borderSkipped:false}
+    ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}},grid:{display:false}},y:{ticks:{callback:v=>v+'K',font:{size:10}},grid:{color:'rgba(0,0,0,.06)'}}}}});
+  },100);
+}
+
+// ── NAVIGATION ───────────────────────────────────────────────
+function show(id, btn){
+  ['ceo','team','pipe','fin'].forEach(d=>document.getElementById('d-'+d).style.display=d===id?'block':'none');
+  document.querySelectorAll('.nb').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  else document.querySelectorAll('.nb').forEach((b,i)=>{ if(['ceo','team','pipe','fin'][i]===id) b.classList.add('active'); });
+  currentDash = id;
+}
+
+function buildAll(){ buildCEO(); buildTeam(); buildPipe(); buildFin(); }
+
+// ── GOOGLE SHEETS LOADER ─────────────────────────────────────
+function openModal(){ document.getElementById('modal').style.display='flex'; document.getElementById('modal-error').style.display='none'; }
+function closeModal(){ document.getElementById('modal').style.display='none'; }
+
+function extractSheetId(url){
+  const m = url.match(/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
+function parseCSV(text){
+  const lines = text.trim().split('\n');
+  if(lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h=>h.replace(/"/g,'').trim());
+  return lines.slice(1).filter(l=>l.trim()).map(l=>{
+    const cells=[]; let cur='',inQ=false;
+    for(let i=0;i<l.length;i++){
+      const c=l[i];
+      if(c==='"'){inQ=!inQ;}
+      else if(c===','&&!inQ){cells.push(cur.trim());cur='';}
+      else{cur+=c;}
+    }
+    cells.push(cur.trim());
+    const obj={};
+    headers.forEach((h,i)=>{ obj[h]=(cells[i]||'').replace(/"/g,'').trim(); });
+    return obj;
+  });
+}
+
+async function loadFromURL(){
+  const url = document.getElementById('sheet-url').value.trim();
+  const id = extractSheetId(url);
+  if(!id){ document.getElementById('modal-error').textContent='Не удалось найти ID таблицы. Проверьте ссылку.'; document.getElementById('modal-error').style.display='block'; return; }
+
+  const dot = document.getElementById('sync-dot');
+  dot.className='sync-dot loading';
+  document.getElementById('modal-error').style.display='none';
+
+  try {
+    const csvUrl = `https://docs.google.com/spreadsheets/d/${id}/export?format=csv&gid=0`;
+    const resp = await fetch(csvUrl);
+    if(!resp.ok) throw new Error('HTTP '+resp.status);
+    const text = await resp.text();
+    const raw = parseCSV(text);
+
+    ALL_ROWS = raw.map(r=>({
+      project: r['Проект']||r['Project']||'',
+      client:  r['Клиент']||r['Client']||'',
+      stage:   r['Этап']||r['Stage']||'',
+      dept:    r['Отдел']||r['Dept']||'',
+      emp:     r['Сотрудник']||r['Employee']||'',
+      start:   r['Старт']||r['Дата начала']||'',
+      end:     r['Финиш']||r['Дата окончания']||'',
+      planH:   parseNum(r['План часы']||r['Plan Hours']||'0'),
+      factH:   parseNum(r['Факт часы']||r['Fact Hours']||'0'),
+      pct:     Math.round(parseNum(r['% выполнения']||r['Pct']||'0')*100),
+      cost:    parseNum(r['Стоимость этапа']||r['Cost']||'0'),
+      paid:    parseNum(r['Оплачено']||r['Paid']||'0'),
+      status:  r['Статус']||r['Status']||'В работе',
+      month:   r['Месяц']||r['Month']||'',
+      week:    r['Неделя']||r['Week']||'',
+      endD:    parseDate(r['Финиш']||r['Дата окончания']||''),
+    }));
+
+    ROWS = ALL_ROWS;
+    populateFilters();
+    buildAll();
+    show(currentDash);
+    closeModal();
+    dot.className='sync-dot';
+    const ts=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    document.getElementById('last-update').textContent=`${ALL_ROWS.length} записей · ${ts}`;
+  } catch(e){
+    dot.className='sync-dot error';
+    document.getElementById('modal-error').textContent='Ошибка: '+e.message+'. Убедитесь, что доступ открыт «Все, у кого есть ссылка → Читатель».';
+    document.getElementById('modal-error').style.display='block';
+  }
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+populateFilters();
+buildAll();
+</script>
+</body>
+</html>
